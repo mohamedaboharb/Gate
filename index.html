@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Gait Quest: Biomechanics 2</title>
+<meta name="claude:search" content="A team quiz game on sagittal plane kinematics of the gait cycle. Teams play a timed board game or escape room, answering questions about ankle, knee and thigh angles to earn points.">
+<style>
+:root{--bg:#eef4f6;--card:#fff;--ink:#12303b;--mut:#557079;--a:#c2185b;--l:#bfd9e2;--ok:#d5f2df;--no:#fbdada;color-scheme:light;box-sizing:border-box;padding:env(safe-area-inset-top,0) 0 env(safe-area-inset-bottom,0)}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#0f2028;--card:#18303a;--ink:#e8f4f7;--mut:#9dbac3;--a:#ff6fa5;--l:#35576420;--ok:#1d4a30;--no:#5a2329;color-scheme:dark}}
+:root[data-theme=dark]{--bg:#0f2028;--card:#18303a;--ink:#e8f4f7;--mut:#9dbac3;--a:#ff6fa5;--l:#355764;--ok:#1d4a30;--no:#5a2329;color-scheme:dark}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,sans-serif}
+main{max-width:560px;margin:auto;padding:16px}h1{margin:8px 0;font-size:2rem;color:var(--a)}
+.c{background:var(--card);border-radius:14px;padding:14px;margin:12px 0}
+button,input{font:inherit;color:var(--ink);background:var(--card);border:2px solid var(--l);border-radius:10px;padding:10px}
+button{cursor:pointer}.p{background:var(--a);border-color:var(--a);color:var(--bg);font-weight:700}
+.o{display:block;width:100%;text-align:left;margin:8px 0}.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.bar{justify-content:space-between;font-weight:700}
+.board{display:grid;grid-template-columns:repeat(6,1fr);gap:4px}
+.sq{background:var(--card);border:1px solid var(--l);border-radius:8px;min-height:44px;text-align:center;font-size:12px;color:var(--mut)}
+.sq b{display:block;font-size:11px;color:var(--a)}
+</style></head><body><main id="app"></main>
+<script>
+// [question, correct, wrong, wrong]
+const R=[
+["Ankle and stance",[
+["Ankle position at initial contact?","0° neutral","5° plantar flexion","10° dorsiflexion"],
+["Ankle angle at loading response?","5° plantar flexion","5° dorsiflexion","15° plantar flexion"],
+["Ankle angle at mid stance?","5° dorsiflexion","5° plantar flexion","Neutral"],
+["Maximum ankle dorsiflexion (10°) occurs in…","Terminal stance","Pre-swing","Mid swing"],
+["Ankle angle at pre-swing?","15° plantar flexion","5° plantar flexion","10° dorsiflexion"],
+["Thigh position at loading response?","25° flexion","15° flexion","0° neutral"]]],
+["Knee",[
+["Knee angle at initial contact?","0 ± 5°","15° flexion","25° flexion"],
+["At loading response the knee flexes to…","15°","40°","60°"],
+["Peak knee flexion (60°) occurs in…","Initial swing","Pre-swing","Mid swing"],
+["Knee angle at pre-swing?","40° flexion","60° flexion","15° flexion"],
+["Knee angle at mid swing?","25° flexion","60° flexion","Neutral"],
+["In terminal swing the knee…","Extends to neutral","Flexes to 40°","Stays at 60°"]]],
+["Thigh",[
+["Thigh position at initial contact?","25° flexion","0° neutral","15° extension"],
+["Thigh position at mid stance?","0° neutral","25° flexion","15° extension"],
+["Thigh reaches 15° extension in…","Terminal stance","Mid stance","Initial swing"],
+["Thigh position at pre-swing?","0° neutral","15° extension","15° flexion"],
+["Thigh position at initial swing?","15° flexion","25° flexion","15° extension"],
+["Thigh position at terminal swing?","25° flexion","0° neutral","15° flexion"]]],
+["Swing and curves",[
+["Ankle angle at initial swing?","5° plantar flexion","15° plantar flexion","5° dorsiflexion"],
+["Why is ankle dorsiflexion to neutral critical in mid swing?","Foot clearance","Shock absorption","Push off"],
+["Why is 60° knee flexion critical in initial swing?","Foot clearance","Weight acceptance","Single limb support"],
+["Pre-swing knee flexion is critical to achieve…","Peak flexion in initial swing","Heel strike","Neutral ankle at contact"],
+["On the knee curve, the highest peak is near…","70–75% of the cycle","12% of the cycle","50% of the cycle"],
+["On the ankle curve, peak plantar flexion is near…","62–65% of the cycle","31% of the cycle","87% of the cycle"]]]];
+const ALL=R.flatMap(r=>r[1]),$=document.getElementById('app');
+let T=[],turn,mode,left,tick,deck,room,got,msg='';
+const mix=a=>[...a].sort(()=>Math.random()-.5);
+const esc=s=>s.replace(/[&<>"]/g,c=>'&#'+c.charCodeAt(0)+';');
+const fmt=s=>Math.floor(s/60)+':'+String(s%60).padStart(2,'0');
+function show(h){$.innerHTML=h;scrollTo(0,0)}
+function on(id,f){document.getElementById(id).onclick=f}
+function home(){clearInterval(tick);
+show(`<h1>Gait Quest</h1><p>Sagittal plane kinematics of the gait cycle, pages 26–30.</p>
+<div class="c"><div class="row"><input id="n" placeholder="Team name" maxlength="20"><button id="add">Create team</button></div>
+<p>${T.map(t=>esc(t.n)).join('<br>')||'Create at least one team (up to 4).'}</p></div>
+<div class="c">Duration <select id="d" style="font:inherit;padding:8px"><option value="300">5 minutes</option><option value="600" selected>10 minutes</option><option value="900">15 minutes</option></select>
+<div class="row" style="margin-top:12px"><button class="p" id="b">Play board game</button><button class="p" id="e">Play escape room</button></div></div>`);
+on('add',()=>{const i=document.getElementById('n'),v=i.value.trim();if(v&&T.length<4){T.push({n:v});home()}});
+on('b',()=>start('board'));on('e',()=>start('escape'))}
+function start(m){if(!T.length){alertBox();return}
+mode=m;left=+document.getElementById('d').value;turn=0;room=0;got=0;msg='';deck=[];T.forEach(t=>{t.s=0;t.p=0});
+tick=setInterval(()=>{left--;upd();if(left<=0)end('Time is up')},1000);play()}
+function alertBox(){document.getElementById('n').placeholder='Enter a team name first';document.getElementById('n').focus()}
+function upd(){const c=document.getElementById('clk');if(c)c.textContent='⏱ '+fmt(Math.max(left,0))}
+function head(){return `<div class="row bar"><span id="clk">⏱ ${fmt(left)}</span><button id="q">Quit</button></div>
+<div class="c">${T.map((t,i)=>`<div class="row bar"><span>${i==turn?'▶ ':''}${esc(t.n)}</span><span>${t.s} pts</span></div>`).join('')}</div>`}
+function play(){
+if(!deck.length)deck=mix(mode=='board'?ALL:R[room][1]);
+const t=T[turn];
+if(mode=='board'){
+const sq=Array.from({length:24},(_,i)=>`<div class="sq">${i==23?'🏁':i+1}<b>${T.map((x,j)=>x.p==i?'T'+(j+1):'').join(' ')}</b></div>`).join('');
+show(head()+`<div class="board">${sq}</div><p>${msg}</p><button class="p o" id="roll">Roll the dice for ${esc(t.n)}</button>`);
+on('roll',()=>ask(1+Math.floor(Math.random()*6)))}
+else{show(head()+`<div class="c"><h2>🔒 Room ${room+1} of 4: ${R[room][0]}</h2><p>Get 3 correct answers to open the door (${got}/3). A wrong answer costs 20 seconds.</p><p>${msg}</p><button class="p o" id="go">Question for ${esc(t.n)}</button></div>`);
+on('go',()=>ask(0))}
+on('q',home)}
+function ask(dice){const q=deck.pop(),opts=mix(q.slice(1));
+show(head()+`<div class="c">${dice?`<p>🎲 You rolled ${dice}</p>`:''}<h2>${q[0]}</h2>${opts.map(o=>`<button class="o">${o}</button>`).join('')}<div id="after"></div></div>`);
+on('q',home);const bs=[...$.querySelectorAll('.c button.o')];
+bs.forEach(b=>b.onclick=()=>{const ok=b.textContent==q[1],t=T[turn];
+bs.forEach(x=>{x.disabled=true;if(x.textContent==q[1])x.style.background='var(--ok)'});
+if(!ok)b.style.background='var(--no)';
+if(ok){t.s+=10;if(dice)t.p=Math.min(23,t.p+dice);else got++}else if(!dice)left-=20;
+msg=ok?'✅ Correct, +10 points':'❌ Correct answer: '+q[1];upd();
+document.getElementById('after').innerHTML=`<p>${msg}</p><button class="p o" id="nx">Next</button>`;
+on('nx',()=>{
+if(dice&&t.p==23){t.s+=30;return end(esc(t.n)+' reached the finish (+30)')}
+if(!dice&&got==3){room++;got=0;deck=[];msg='🔓 Door opened';if(room==4)return end('You escaped')}
+if(!dice&&left<=0)return end('Time is up');
+turn=(turn+1)%T.length;play()})})}
+function end(why){clearInterval(tick);const s=[...T].sort((a,b)=>b.s-a.s),tie=s[1]&&s[0].s==s[1].s;
+show(`<h1>${why}</h1><div class="c"><h2>${tie?'It’s a tie':'🏆 '+esc(s[0].n)+' wins'}</h2>${s.map(t=>`<div class="row bar"><span>${esc(t.n)}</span><span>${t.s} pts</span></div>`).join('')}</div><button class="p o" id="h">Play again</button>`);
+on('h',home)}
+home();
+</script></body></html>
